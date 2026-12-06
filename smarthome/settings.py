@@ -134,10 +134,12 @@ MAILERS = {
 }
 
 # ====================== InfluxDB ======================
-INFLUXDB_URL = "http://localhost:8086"
-INFLUXDB_TOKEN = "GnHD0Th2Y1rGWwMGm_JqsaJMF5gfD0Jg2FHcwppizhiKmqs-4zCpi1V48guOBFuiKvfhAMpi5PsgEutTY5ZZ3w=="
-INFLUXDB_ORG = "smarthome"
-INFLUXDB_BUCKET = "sensors"
+import os
+
+INFLUXDB_URL = os.environ.get("INFLUXDB_URL", "http://localhost:8086")
+INFLUXDB_TOKEN = os.environ.get("INFLUXDB_TOKEN", "")
+INFLUXDB_ORG = os.environ.get("INFLUXDB_ORG", "smarthome")
+INFLUXDB_BUCKET = os.environ.get("INFLUXDB_BUCKET", "sensors")
 
 
 REST_FRAMEWORK = {
