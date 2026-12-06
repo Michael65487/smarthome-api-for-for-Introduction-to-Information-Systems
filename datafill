@@ -1,0 +1,75 @@
+import os
+import django
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "smarthome.settings")
+django.setup()
+
+from devices.models import Owner, Home, Room, Device
+
+
+def run():
+    # --- Владельцы ---
+    owners_data = [
+        {"full_name": "Иванько П.А.", "phone": "+79001112233", "email": "ivanko@mail.ru"},
+        {"full_name": "Петросян Г.Х.", "phone": "+79002223344", "email": "petrosyan@mail.ru"},
+        {"full_name": "Харитонов В.А.", "phone": "+79003334455", "email": "haritonov@mail.ru"},
+        {"full_name": "Жирнов О.В.", "phone": "+79004445566", "email": "zhirnov@mail.ru"},
+    ]
+
+    owners = []
+    for data in owners_data:
+        owner, created = Owner.objects.get_or_create(
+            full_name=data["full_name"],
+            defaults={"phone": data["phone"], "email": data["email"]}
+        )
+        owners.append(owner)
+        print(f"{'Создан' if created else 'Уже есть'}: {owner}")
+
+    # --- Привязываем владельцев к домам ---
+    homes = list(Home.objects.all().order_by("id"))
+    for i, home in enumerate(homes):
+        if not home.owner:
+            home.owner = owners[i % len(owners)]
+            home.save()
+            print(f"Дому {home.address} назначен владелец {home.owner.full_name}")
+
+    # --- Комнаты ---
+    rooms_map = {
+        "ул. Суетинская, д. 67": ["Гостиная", "Спальня", "Кухня"],
+        "ул. Ворошиловская, д. 322": ["Гостиная", "Спальня", "Кухня"],
+        "ул. Черемшина, д. 52": ["Гостиная", "Спальня"],
+        "ул. Блюхера, д.47": ["Гостиная", "Спальня", "Коридор"],
+    }
+
+    for address, room_names in rooms_map.items():
+        try:
+            home = Home.objects.get(address=address)
+            for name in room_names:
+                room, created = Room.objects.get_or_create(name=name, home=home)
+                print(f"{'Создана' if created else 'Уже есть'} комната: {room}")
+        except Home.DoesNotExist:
+            print(f"Дом не найден: {address}")
+
+    # --- Привязываем устройства к комнатам ---
+    for device in Device.objects.all():
+        if device.room is None and device.home:
+            # пытаемся найти подходящую комнату
+            possible_rooms = device.home.rooms.all()
+            if possible_rooms.exists():
+                # простая логика: датчики и свет — в первую комнату, остальное во вторую
+                if "sensor" in device.device_type or device.device_type == "light":
+                    device.room = possible_rooms.first()
+                else:
+                    device.room = possible_rooms.last() if possible_rooms.count() > 1 else possible_rooms.first()
+                device.save()
+                print(f"Устройство {device.name} → {device.room}")
+
+    print("\n=== Готово ===")
+    print(f"Владельцев: {Owner.objects.count()}")
+    print(f"Домов: {Home.objects.count()}")
+    print(f"Комнат: {Room.objects.count()}")
+    print(f"Устройств: {Device.objects.count()}")
+
+
+if __name__ == "__main__":
+    run()
