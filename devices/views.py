@@ -1,6 +1,8 @@
 from rest_framework import viewsets
 from .models import Owner, Home, Room, Device
 from .serializers import OwnerSerializer, HomeSerializer, RoomSerializer, DeviceSerializer
+from django.shortcuts import render, redirect
+from django.contrib import messages
 
 
 class OwnerViewSet(viewsets.ModelViewSet):
@@ -81,3 +83,49 @@ def get_sensor_readings(request):
         return Response(data)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+def home_list_page(request):
+    """Страница со списком домов"""
+    homes = Home.objects.select_related("owner").all()
+    return render(request, "devices/home_list.html", {"homes": homes})
+
+
+def device_list_page(request):
+    """Страница со списком устройств + форма добавления"""
+    devices = Device.objects.select_related("home", "room").all()
+    homes = Home.objects.all()
+    rooms = Room.objects.select_related("home").all()
+
+    if request.method == "POST":
+        name = request.POST.get("name")
+        device_type = request.POST.get("device_type")
+        home_id = request.POST.get("home")
+        room_id = request.POST.get("room") or None
+
+        if name and device_type and home_id:
+            Device.objects.create(
+                name=name,
+                device_type=device_type,
+                home_id=home_id,
+                room_id=room_id if room_id else None,
+                is_active=True
+            )
+            messages.success(request, f"Устройство «{name}» успешно добавлено")
+            return redirect("device_list_page")
+
+    return render(request, "devices/device_list.html", {
+        "devices": devices,
+        "homes": homes,
+        "rooms": rooms,
+        "device_types": Device.DEVICE_TYPES,
+    })
+
+
+def sensor_chart_page(request):
+    """Страница с графиком показаний датчиков"""
+    devices = Device.objects.filter(
+        device_type__in=["temperature_sensor", "humidity_sensor", "sensor", "smoke_sensor", "motion_sensor"]
+    )
+    return render(request, "devices/sensor_chart.html", {"devices": devices})
